@@ -207,6 +207,7 @@ private fun NextReminderCard(next: OccurrenceEntity?, completed: Int, total: Int
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OccurrenceCard(o: OccurrenceEntity, vm: ShiyiViewModel, r: ReminderEntity?) {
     val final = o.state == OccurrenceState.DONE || o.state == OccurrenceState.SKIPPED
@@ -215,23 +216,17 @@ private fun OccurrenceCard(o: OccurrenceEntity, vm: ShiyiViewModel, r: ReminderE
     var adjustTime by remember { mutableStateOf<LocalDate?>(null) }
     var more by remember { mutableStateOf(false) }
     val snoozable = r != null && r.enabled && !r.archived && r.revision == o.revision
-    val state = when (o.state) {
-        OccurrenceState.DONE -> "已完成"
-        OccurrenceState.SKIPPED -> "已跳过"
-        OccurrenceState.ALERTING -> "待确认"
-        OccurrenceState.MISSED -> "待处理"
-        else -> if (o.actionAt != null) "已延后" else "待提醒"
-    }
+    val state = o.statusLabel()
     val busy by vm.busy.collectAsStateWithLifecycle()
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).background(if (final) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(if (o.state == OccurrenceState.DONE) Icons.Rounded.Check else Icons.Rounded.NotificationsNone, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(36.dp).background(if (final) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(if (o.state == OccurrenceState.DONE) Icons.Rounded.Check else Icons.Rounded.NotificationsNone, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
+                    }
+                    Text(o.plannedTimeLabel("HH:mm"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 }
-                Spacer(Modifier.width(10.dp))
-                Text(formatAt(o.plannedAt, "HH:mm"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
                 Surface(shape = CircleShape, color = if (final) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)) {
                     Text(state, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = if (o.state == OccurrenceState.DONE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                 }
@@ -338,7 +333,7 @@ private fun HistoryScreen(data: ScreenData, vm: ShiyiViewModel) {
         }
         if (records.isEmpty()) item { EmptyState("这里会留下你的记录", "提醒发生后，可以确认完成、延后或跳过。") }
         items(records.take(500), key = { it.id }) { o ->
-            Text(formatAt(o.plannedAt, "yyyy 年 M 月 d 日"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(o.plannedTimeLabel("M 月 d 日"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OccurrenceCard(o, vm, data.reminders.firstOrNull { it.id == o.reminderId })
         }
         if (records.size > 500) item { Text("显示最近 500 条；完整记录可通过备份导出。", style = MaterialTheme.typography.bodySmall) }
@@ -434,7 +429,7 @@ private fun SettingsScreen(vm: ShiyiViewModel, busy: Boolean) {
         if (vm.hasRecovery()) item { SettingLine("恢复前的原数据", "导出备份") { if (!busy) { exportRecovery = true; showExport = true } } }
         item { Text("内容只保存在本机，应用不申请网络权限，也不启用系统自动备份。手动备份为明文文件，包含提醒与记录；请保存在可信位置。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { SectionTitle("关于时宜") }
-        item { Text("时宜 0.1.2 · 本地试用版\n所有事项由你自行添加，时间使用 24 小时制滚轮。\n目标适配小米 17 Pro Max、小米 17 Ultra 徕卡版，实际表现需真机验证。", style = MaterialTheme.typography.bodyMedium) }
+        item { Text("时宜 0.1.3 · 本地试用版\n所有事项由你自行添加，时间使用 24 小时制滚轮。\n目标适配小米 17 Pro Max、小米 17 Ultra 徕卡版，实际表现需真机验证。", style = MaterialTheme.typography.bodyMedium) }
         item { Spacer(Modifier.height(24.dp)) }
     }
     if (showAppearance) AlertDialog(onDismissRequest = { showAppearance = false }, title = { Text("选一种喜欢的风格") },
